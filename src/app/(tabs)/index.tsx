@@ -1,4 +1,3 @@
-//PAGINA DE NOTICIAS (Home do App)
 import { useEffect, useState } from "react";
 import {
   ActivityIndicator,
@@ -10,11 +9,11 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import NoticiaCard from "../../components/NoticiaCard";
-import { buscarNoticias, Noticia } from "../../services/newsApi";
-import { cores } from "../../theme/cores";
-// lista de categorias disponíveis para filtro
-const CATEGORIAS = [
+import NewsCard from "../../components/NewsCard";
+import { searchNews, type NewsArticle } from "../../services/newsApi";
+import { colors } from "../../theme/colors";
+
+const CATEGORIES = [
   { label: "Geral", value: undefined },
   { label: "Tecnologia", value: "technology" },
   { label: "Esportes", value: "sports" },
@@ -24,37 +23,58 @@ const CATEGORIAS = [
 ];
 
 export default function Home() {
-  // estados para armazenar notícias, status de carregamento, erro, termo de busca e categoria ativa
-  const [noticias, setNoticias] = useState<Noticia[]>([]);
-  const [carregando, setCarregando] = useState(true);
-  const [erro, setErro] = useState<string | null>(null);
-  const [busca, setBusca] = useState("");
-  const [categoriaAtiva, setCategoriaAtiva] = useState<string | undefined>(
+  const [articles, setArticles] = useState<NewsArticle[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [activeCategory, setActiveCategory] = useState<string | undefined>(
     undefined,
   );
-  // busca notícias sempre que a categoria ou o termo de busca mudar
+
   useEffect(() => {
-    setCarregando(true);
-    setErro(null);
-    //garante que a busca é feita depois de 500ms
+    const controller = new AbortController();
+    setIsLoading(true);
+    setError(null);
+
     const debounce = setTimeout(() => {
-      buscarNoticias(categoriaAtiva, busca)
-        .then((dados) => setNoticias(dados))
-        .catch((e) => setErro(e.message))
-        .finally(() => setCarregando(false));
+      searchNews(activeCategory, searchQuery, controller.signal)
+        .then((data) => {
+          if (!controller.signal.aborted) {
+            setArticles(data);
+          }
+        })
+        .catch((searchError: unknown) => {
+          if (!controller.signal.aborted) {
+            setError(
+              searchError instanceof Error
+                ? searchError.message
+                : "Erro ao buscar notícias.",
+            );
+          }
+        })
+        .finally(() => {
+          if (!controller.signal.aborted) {
+            setIsLoading(false);
+          }
+        });
     }, 500);
-    //limpa o timeout
-    return () => clearTimeout(debounce);
-  }, [categoriaAtiva, busca]);
+
+    return () => {
+      clearTimeout(debounce);
+      controller.abort();
+    };
+  }, [activeCategory, searchQuery]);
+
+  const showInitialLoading = isLoading && articles.length === 0;
 
   return (
     <View style={styles.container}>
       <TextInput
         style={styles.input}
         placeholder="Buscar notícias..."
-        value={busca}
-        onChangeText={setBusca}
-        placeholderTextColor={cores.textoSecundario}
+        value={searchQuery}
+        onChangeText={setSearchQuery}
+        placeholderTextColor={colors.secondaryText}
       />
 
       <ScrollView
@@ -62,47 +82,47 @@ export default function Home() {
         showsHorizontalScrollIndicator={false}
         style={styles.chipsContainer}
       >
-        {CATEGORIAS.map((cat) => (
+        {CATEGORIES.map((category) => (
           <TouchableOpacity
-            key={cat.label}
+            key={category.label}
             style={[
               styles.chip,
-              categoriaAtiva === cat.value && styles.chipAtivo,
+              activeCategory === category.value && styles.activeChip,
             ]}
-            onPress={() => setCategoriaAtiva(cat.value)}
+            onPress={() => setActiveCategory(category.value)}
           >
             <Text
               style={[
-                styles.chipTexto,
-                categoriaAtiva === cat.value && styles.chipTextoAtivo,
+                styles.chipText,
+                activeCategory === category.value && styles.activeChipText,
               ]}
             >
-              {cat.label}
+              {category.label}
             </Text>
           </TouchableOpacity>
         ))}
       </ScrollView>
 
-      {carregando ? (
-        <View style={styles.centro}>
-          <ActivityIndicator size="large" color={cores.destaque} />
+      {showInitialLoading ? (
+        <View style={styles.center}>
+          <ActivityIndicator size="large" color={colors.accent} />
         </View>
-      ) : erro ? (
-        <View style={styles.centro}>
-          <Text style={{ color: cores.texto }}>{erro}</Text>
+      ) : error ? (
+        <View style={styles.center}>
+          <Text style={{ color: colors.text }}>{error}</Text>
         </View>
-      ) : noticias.length === 0 ? (
-        <View style={styles.centro}>
-          <Text style={{ color: cores.texto }}>
+      ) : articles.length === 0 ? (
+        <View style={styles.center}>
+          <Text style={{ color: colors.text }}>
             Nenhuma notícia encontrada.
           </Text>
         </View>
       ) : (
         <FlatList
-          style={{ backgroundColor: cores.fundo }}
-          data={noticias}
-          keyExtractor={(item) => item.url}
-          renderItem={({ item }) => <NoticiaCard noticia={item} />}
+          style={{ backgroundColor: colors.background }}
+          data={articles}
+          keyExtractor={(item, index) => `${item.url}-${index}`}
+          renderItem={({ item }) => <NewsCard article={item} />}
           contentContainerStyle={{ paddingTop: 12 }}
         />
       )}
@@ -111,13 +131,13 @@ export default function Home() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: cores.fundo },
+  container: { flex: 1, backgroundColor: colors.background },
   input: {
     margin: 12,
     padding: 10,
     borderRadius: 8,
-    backgroundColor: cores.fundoCard,
-    color: cores.texto,
+    backgroundColor: colors.cardBackground,
+    color: colors.text,
     fontSize: 14,
   },
   chipsContainer: {
@@ -128,24 +148,24 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 6,
     borderRadius: 20,
-    backgroundColor: cores.fundoCard,
+    backgroundColor: colors.cardBackground,
     marginRight: 8,
     height: 32,
   },
-  chipAtivo: {
-    backgroundColor: cores.destaque,
+  activeChip: {
+    backgroundColor: colors.accent,
   },
-  chipTexto: {
+  chipText: {
     fontSize: 12,
-    color: cores.textoSecundario,
+    color: colors.secondaryText,
   },
-  chipTextoAtivo: {
-    color: cores.branco,
+  activeChipText: {
+    color: colors.white,
   },
-  centro: {
+  center: {
     flex: 1,
     justifyContent: "center",
     alignItems: "center",
-    backgroundColor: cores.fundo,
+    backgroundColor: colors.background,
   },
 });

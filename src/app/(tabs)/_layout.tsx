@@ -1,18 +1,17 @@
-//PAGINA DE LAYOUT (Tabs do App)
 import { Ionicons } from "@expo/vector-icons";
 import { Tabs } from "expo-router";
 import { Image } from "react-native";
-import { cores } from "../../theme/cores";
+import { colors } from "../../theme/colors";
 
 export default function TabsLayout() {
   return (
     <Tabs
       screenOptions={{
-        tabBarActiveTintColor: cores.destaque,
-        tabBarInactiveTintColor: cores.textoSecundario,
-        tabBarStyle: { backgroundColor: cores.fundoCard },
-        headerStyle: { backgroundColor: cores.fundo },
-        headerTintColor: cores.texto,
+        tabBarActiveTintColor: colors.accent,
+        tabBarInactiveTintColor: colors.secondaryText,
+        tabBarStyle: { backgroundColor: colors.cardBackground },
+        headerStyle: { backgroundColor: colors.background },
+        headerTintColor: colors.text,
       }}
     >
       <Tabs.Screen

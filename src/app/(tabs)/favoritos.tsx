@@ -1,25 +1,37 @@
-//PAGINA DE FAVORITOS ()
-import { useFocusEffect } from "expo-router";
-import { useCallback, useState } from "react";
-import { FlatList, StyleSheet, Text, View } from "react-native";
-import NoticiaCard from "../../components/NoticiaCard";
-import { listarFavoritos } from "../../services/favoritos";
-import { Noticia } from "../../services/newsApi";
-import { cores } from "../../theme/cores";
+import {
+  ActivityIndicator,
+  FlatList,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
+import NewsCard from "../../components/NewsCard";
+import { useFavorites } from "../../context/FavoritesContext";
+import { colors } from "../../theme/colors";
 
-export default function Favoritos() {
-  const [favoritos, setFavoritos] = useState<Noticia[]>([]);
+export default function Favorites() {
+  const { favorites, isLoading, error } = useFavorites();
 
-  useFocusEffect(
-    useCallback(() => {
-      listarFavoritos().then(setFavoritos);
-    }, []),
-  );
-
-  if (favoritos.length === 0) {
+  if (isLoading) {
     return (
-      <View style={styles.centro}>
-        <Text style={styles.textoVazio}>
+      <View style={styles.center}>
+        <ActivityIndicator size="large" color={colors.accent} />
+      </View>
+    );
+  }
+
+  if (error) {
+    return (
+      <View style={styles.center}>
+        <Text style={styles.errorText}>{error}</Text>
+      </View>
+    );
+  }
+
+  if (favorites.length === 0) {
+    return (
+      <View style={styles.center}>
+        <Text style={styles.emptyText}>
           Você ainda não tem notícias favoritas.
         </Text>
       </View>
@@ -28,26 +40,31 @@ export default function Favoritos() {
 
   return (
     <FlatList
-      style={styles.lista}
-      data={favoritos}
+      style={styles.list}
+      data={favorites}
       keyExtractor={(item) => item.url}
-      renderItem={({ item }) => <NoticiaCard noticia={item} />}
+      renderItem={({ item }) => <NewsCard article={item} />}
       contentContainerStyle={{ paddingTop: 12 }}
     />
   );
 }
 
 const styles = StyleSheet.create({
-  lista: {
-    backgroundColor: cores.fundo,
+  list: {
+    backgroundColor: colors.background,
   },
-  centro: {
+  center: {
     flex: 1,
     justifyContent: "center",
     alignItems: "center",
-    backgroundColor: cores.fundo,
+    backgroundColor: colors.background,
   },
-  textoVazio: {
-    color: cores.textoSecundario,
+  emptyText: {
+    color: colors.secondaryText,
+  },
+  errorText: {
+    color: colors.text,
+    marginHorizontal: 24,
+    textAlign: "center",
   },
 });
